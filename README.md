@@ -1,32 +1,31 @@
 # VideoStore
 
-Small, single-window yt-dlp wrapper for the desktop. Paste a link, pick a
-format, hit Download. Nothing else.
+VideoStore downloads video or audio from a link using yt-dlp. The desktop app provides a small PySide6 window for one-off downloads. The native Android app adds a persistent queue so you can keep downloading while using other apps.
+
+## Desktop
 
     python3 ytdl-box.py
 
 Requires: yt-dlp on PATH, PySide6.
 
-## What it is
+### Desktop controls
 
 - URL field, format dropdown (best video+audio, ≤1080p, ≤720p, mp3,
   best audio), download-folder field with a picker, Download and Clear.
 - Downloads run in a worker thread; the progress bar fills live.
 - Defaults to ~/Downloads.
 
-## What it is not
+### Desktop storage
 
 - No history, no logs, no queue, no memory. Paste, download, close.
-- Not a library, not a service. A box.
 
 ## Layout
 
 - `core.py` — pure download logic (yt-dlp subprocess, progress
-  parsing, cancel). Zero GUI imports; this is what other shells
-  (an Omarchy bar widget, an Android app) import.
+  parsing, cancel) used by the desktop shell.
 - `ytdl-box.py` — the PySide6 shell.
 
-The bar-widget sibling lives in [VideoStoreBar](../VideoStoreBar).
+The bar-widget sibling lives in [VideoStoreBar](https://github.com/CallMeBakugo/VideoStoreBar).
 
 ## Mobile (Android APK)
 
@@ -72,4 +71,4 @@ The engine-options smoke test uses the pinned Python bundle, localhost media,
 and host FFmpeg. It does not establish Android runtime behavior. See
 [device acceptance](android/native/DEVICE-ACCEPTANCE.md) and the
 [implementation notes](android/native/IMPLEMENTATION.md) for remaining checks.
-The prior Kivy sources remain under `android/videostore` as historical code.
+The prior Kivy sources remain under `android/app/videostore` as historical code.
