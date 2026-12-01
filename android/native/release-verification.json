@@ -1,10 +1,10 @@
 {
-  "apk": "android/bin/videostore-0.5.0-arm64-v8a-release.apk",
-  "sha256": "70d5b5a9e5573fb13fa020ee5c2e9f6f82bc313cc9ef1880cb7f76bdac6cb745",
-  "bytes": 75277322,
+  "apk": "android/bin/videostore-0.5.1-arm64-v8a-release.apk",
+  "sha256": "e424910b25709980544e7d8c7ee9ed7ebc150b444e4d999c35d62b20af8025d7",
+  "bytes": 75290290,
   "package": "org.callmebakugo.videostore",
-  "versionCode": 1050000,
-  "versionName": "0.5.0",
+  "versionCode": 1050001,
+  "versionName": "0.5.1",
   "minSdk": 29,
   "targetSdk": 34,
   "debuggable": false,
@@ -21,9 +21,9 @@
     "android.permission.WAKE_LOCK"
   ],
   "signatureV2": true,
-  "signerSha256": "35bccd5649e2069ba6f6662f3a4fe78e8bcd050879f605cb6184d3a3788a035d",
-  "signerMatchesPublished021": true,
+  "signerSha256": "393df46cdec0cf9ad69373d8c4876c4034aabce5a3b44f8e5785ea370db57e62",
+  "signerMatchesReleaseCertificate": true,
   "launcherSourceAssetsMatch": true,
   "auditRecordsUnchanged": true,
-  "deviceAcceptance": "NOT RUN: no adb device connected"
+  "deviceAcceptance": "Physical device acceptance not run"
 }

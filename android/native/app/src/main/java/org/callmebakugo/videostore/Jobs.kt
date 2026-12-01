@@ -11,6 +11,8 @@ import java.util.UUID
 data class Job(val id: String, val url: String, val format: Int, val status: String = "Queued", val progress: Int = 0, val uri: String = "", val pending: String = "", val title: String = "", val thumbnail: String = "", val speed: String = "", val eta: String = "", val details: String = "", val message: String = "", val destination: String = "", val destinationLabel: String = DEFAULT_DESTINATION,
     val playlist: Boolean = false, val playlistIndex: Int = 0, val parentId: String = "", val expanded: Boolean = false,
     val pendingName: String = "", val pendingComplete: Boolean = false)
+fun Job.canClearFromHistory() = status !in activeStatuses && pending.isEmpty() && pendingName.isEmpty()
+
 object Jobs {
     val items = mutableStateListOf<Job>()
     private lateinit var file: AtomicFile
@@ -59,9 +61,19 @@ object Jobs {
         File(context.filesDir, "downloads/$id").deleteRecursively()
         save()
     }
-    private fun save() {
+    fun clearHistory(context: Context) {
+        val removed = synchronized(this) {
+            val (history, keep) = items.partition { it.canClearFromHistory() }
+            if (history.isEmpty()) return
+            save(keep)
+            items.removeAll(history.toSet())
+            history
+        }
+        for (job in removed) File(context.filesDir, "downloads/${job.id}").deleteRecursively()
+    }
+    private fun save(jobs: List<Job> = items) {
         val array = JSONArray()
-        items.forEach { j -> array.put(JSONObject().put("id", j.id).put("url", j.url).put("format", j.format).put("status", j.status).put("progress", j.progress).put("uri", j.uri).put("pending", j.pending).put("title", j.title).put("thumbnail", j.thumbnail).put("details", j.details).put("message", j.message)
+        jobs.forEach { j -> array.put(JSONObject().put("id", j.id).put("url", j.url).put("format", j.format).put("status", j.status).put("progress", j.progress).put("uri", j.uri).put("pending", j.pending).put("title", j.title).put("thumbnail", j.thumbnail).put("details", j.details).put("message", j.message)
             .put("destination", j.destination).put("destinationLabel", j.destinationLabel).put("playlist", j.playlist).put("playlistIndex", j.playlistIndex)
             .put("parentId", j.parentId).put("expanded", j.expanded).put("pendingName", j.pendingName).put("pendingComplete", j.pendingComplete)) }
         val stream = file.startWrite()

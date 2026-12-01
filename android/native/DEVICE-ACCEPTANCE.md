@@ -1,15 +1,21 @@
 # Android device acceptance
 
-Status: **not run — no device connected**. Host checks cannot prove that the
+Physical device acceptance is pending. Host checks cannot prove that the
 bundled ARM64 executables, MediaStore transactions or Android intents work on a
 device. Record device model, Android version, APK digest, result and relevant
 `adb logcat` output for each case. Test only media you are allowed to download.
 
 Build `tools/build-release.sh` and run `tools/verify-release.py` from the native
-project. Install `../bin/videostore-0.5.0-arm64-v8a-release.apk` using
-`adb install -r` on the device with the previous release. Confirm that history
-and the launcher entry survive the update. Use a spare device/profile for the
-fresh-install checks below; preserve the main installation's data.
+project. Install `../bin/videostore-0.5.1-arm64-v8a-release.apk` on a spare
+device or fresh test profile. Version 0.5.1 uses a new signing key. Installing
+over an older release requires uninstalling it first, which clears app data.
+For future releases, verify an in-place update over 0.5.1 with `adb install -r`.
+
+For 0.5.1, an Android 16 x86_64 emulator running a debug build passed the
+link submission and bulk history checks. Invalid input and a dismissed duplicate
+prompt preserved the text. Queuing a new link or confirming a duplicate cleared
+it. Bulk removal persisted across relaunch and preserved a saved file, a queued
+job, and an entry with an unfinished save.
 
 | Case | Procedure and expected result |
 | --- | --- |

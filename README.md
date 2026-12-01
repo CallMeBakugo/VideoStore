@@ -42,6 +42,10 @@ app/device restarts. Folder changes apply to newly queued work; existing jobs
 keep their selected destination. Android may require a subfolder rather than a
 storage root. The app retains grants used by queued jobs and saved-file history.
 
+The link field clears as soon as a download is queued. Use **Clear history…**
+beside History to remove past entries together. Saved files and active downloads
+are kept, as are entries that still need file recovery.
+
 Paste several links, one per line, to queue them together. Enable **Download full
 playlists** to expand playlist links into individual jobs. The queue downloads
 one item at a time, in submission/playlist order; failed items do not stop later
@@ -55,11 +59,17 @@ not block downloading. Force-stop, device shutdown and system/vendor power
 restrictions can still interrupt work; unfinished jobs can be resumed on reopen.
 These device behaviors still require on-device acceptance testing.
 
-Build the signed ARM64 APK with JDK 17 and the existing local signing setup:
+**Upgrading from 0.5.0 or earlier:** Version 0.5.1 uses a new Android signing
+key. Finish any active downloads, uninstall the old app once, then install
+0.5.1 from the same Obtainium entry. Uninstalling clears the queue, history
+and app preferences. Choose your download folders again after installing.
+
+Build the signed ARM64 APK with JDK 17 and the local signing setup
+(`VIDEOSTORE_SIGNING_CONFIG` can override the signing configuration path):
 
     android/native/tools/build-release.sh
 
-Output: `android/bin/videostore-0.5.0-arm64-v8a-release.apk`.
+Output: `android/bin/videostore-0.5.1-arm64-v8a-release.apk`.
 
 Host checks (set `JAVA_HOME` to JDK 17):
 

@@ -17,8 +17,9 @@ android = native.parent
 sdk = Path(os.environ.get('ANDROID_HOME', Path.home() / '.buildozer/android/platform/android-sdk'))
 analyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
 signer = sdk / 'build-tools/34.0.0/apksigner'
-apk = android / 'bin/videostore-0.5.0-arm64-v8a-release.apk'
-previous = android / 'bin/videostore-0.2.1-arm64-v8a_armeabi-v7a-release.apk'
+apk = android / 'bin/videostore-0.5.1-arm64-v8a-release.apk'
+# Releases starting with 0.5.1 use this certificate.
+release_certificate = '393df46cdec0cf9ad69373d8c4876c4034aabce5a3b44f8e5785ea370db57e62'
 
 def run(*args):
     return subprocess.check_output([str(arg) for arg in args], text=True).strip()
@@ -27,8 +28,8 @@ def manifest(field):
     return run(analyzer, 'manifest', field, apk)
 
 assert manifest('application-id') == 'org.callmebakugo.videostore'
-assert manifest('version-code') == '1050000'
-assert manifest('version-name') == '0.5.0'
+assert manifest('version-code') == '1050001'
+assert manifest('version-name') == '0.5.1'
 assert manifest('debuggable') == 'false'
 permissions = set(manifest('permissions').splitlines())
 assert permissions == {'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.MANAGE_EXTERNAL_STORAGE',
@@ -44,10 +45,9 @@ assert service.get(a + 'stopWithTask') == 'false'
 assert app.get(a + 'allowBackup') == 'false'
 verification = run(signer, 'verify', '--verbose', '--print-certs', apk)
 assert 'Verified using v2 scheme (APK Signature Scheme v2): true' in verification
-old_verification = run(signer, 'verify', '--print-certs', previous)
 pattern = r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)'
 certificate = re.search(pattern, verification).group(1)
-assert certificate == re.search(pattern, old_verification).group(1), 'Release signer changed'
+assert certificate == release_certificate, 'Release signer changed'
 with zipfile.ZipFile(apk) as archive:
     libs = [name for name in archive.namelist() if name.startswith('lib/')]
     assert {name.split('/')[1] for name in libs} == {'arm64-v8a'}
@@ -76,10 +76,10 @@ report = {
     'permissions': sorted(permissions),
     'signatureV2': True,
     'signerSha256': certificate,
-    'signerMatchesPublished021': True,
+    'signerMatchesReleaseCertificate': True,
     'launcherSourceAssetsMatch': True,
     'auditRecordsUnchanged': True,
-    'deviceAcceptance': 'NOT RUN: no adb device connected',
+    'deviceAcceptance': 'Physical device acceptance not run',
 }
 (native / 'release-verification.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(report, indent=2))

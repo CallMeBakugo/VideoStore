@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 var folderRevision by remember { mutableIntStateOf(0) }
                 var error by remember { mutableStateOf("") }
                 var duplicate by remember { mutableStateOf<Submission?>(null) }
+                var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
                 var remove by remember { mutableStateOf<Job?>(null) }
                 var delete by remember { mutableStateOf<Job?>(null) }
                 val scope = rememberCoroutineScope()
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
                     val links = submission.urls.filter { link -> !skipExisting || Jobs.snapshot().none { matches(it, submission, link) } }
                     if (links.isNotEmpty()) {
                         Jobs.addAll(links, submission.format, submission.destination, submission.playlist)
+                        url = ""
                         startQueue()
                         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !settings.getBoolean("notificationAsked", false)) {
                             settings.edit().putBoolean("notificationAsked", true).apply()
@@ -167,7 +169,13 @@ class MainActivity : ComponentActivity() {
                                 startForegroundService(Intent(this@MainActivity, DownloadService::class.java).setAction("cancel").putExtra("id", job.id))
                             }) }
                         }
-                        if (history.isNotEmpty()) item(key = "history-heading") { Text("History", style = MaterialTheme.typography.titleLarge) }
+                        if (history.isNotEmpty()) item(key = "history-heading") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("History", style = MaterialTheme.typography.titleLarge)
+                                TextButton(onClick = { confirmClearHistory = true }) { Text("Clear history…") }
+                            }
+                        }
                         items(history, key = { it.id }) { job -> DownloadCard(job, retry = { Jobs.retry(job.id); startQueue() }, open = { open(job) }, share = { open(job, true) }, remove = { remove = job }, delete = { delete = job }) }
                     }
                 }
@@ -181,6 +189,22 @@ class MainActivity : ComponentActivity() {
                             if (submission.urls.size > existing.size) TextButton(onClick = { enqueue(submission, true); duplicate = null }) { Text("Add only new links") }
                             TextButton(onClick = { duplicate = null }) { Text("Back") }
                         } })
+                }
+                if (confirmClearHistory) {
+                    AlertDialog(onDismissRequest = { confirmClearHistory = false },
+                        title = { Text("Clear download history?") },
+                        text = { Text("Remove all history entries and their temporary downloads? Saved files, active downloads and entries awaiting file recovery are kept.") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmClearHistory = false
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { Jobs.clearHistory(this@MainActivity) }
+                                } catch (_: java.io.IOException) {
+                                    error = "Could not save the cleared history. Check available storage and try again."
+                                }
+                            }
+                        }) { Text("Clear history") } },
+                        dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Cancel") } })
                 }
                 remove?.let { job -> AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove from history?") },
                     text = { Text("Your saved file stays in its download folder. Any unfinished temporary download will be removed. Playlist items already queued remain in the queue.") },
