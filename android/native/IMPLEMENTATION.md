@@ -1,10 +1,15 @@
+# Android implementation history
+
+## 0.5.1
+
+Submitting a link clears the input after the queue accepts it. **Clear history…** removes completed history entries together while preserving saved files, active jobs and entries that still need file recovery. The signed ARM64 APK uses the new release certificate. See the [release guide](../RELEASE.md), [APK verification](release-verification.json) and [device acceptance record](DEVICE-ACCEPTANCE.md) for this version.
+
 Native folders, playlists and background queue — 0.5.0
 ======================================================
 
-Current behavior
-----------------
-- Version 0.5.0 / 1050000, signed ARM64. The existing build/verification tools
-  now target this APK. `release-verification.json` records its digest and signer.
+Behavior in 0.5.0
+-----------------
+- Version 0.5.0 / 1050000, signed ARM64. The verification record at this release tag contains its digest and signer.
 - Separate audio (formats 3/4) and video (formats 0–2) destinations use Android's
   ACTION_OPEN_DOCUMENT_TREE picker and persisted read/write grants. Settings
   retain the tree URI and display name. Default remains Downloads/VideoStore
