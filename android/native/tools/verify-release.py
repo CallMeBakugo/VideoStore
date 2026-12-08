@@ -17,7 +17,7 @@ android = native.parent
 sdk = Path(os.environ.get('ANDROID_HOME', Path.home() / '.buildozer/android/platform/android-sdk'))
 analyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
 signer = sdk / 'build-tools/34.0.0/apksigner'
-apk = android / 'bin/videostore-0.5.1-arm64-v8a-release.apk'
+apk = android / 'bin/videostore-0.5.2-arm64-v8a-release.apk'
 # Releases starting with 0.5.1 use this certificate.
 release_certificate = '393df46cdec0cf9ad69373d8c4876c4034aabce5a3b44f8e5785ea370db57e62'
 
@@ -28,8 +28,8 @@ def manifest(field):
     return run(analyzer, 'manifest', field, apk)
 
 assert manifest('application-id') == 'org.callmebakugo.videostore'
-assert manifest('version-code') == '1050001'
-assert manifest('version-name') == '0.5.1'
+assert manifest('version-code') == '1050002'
+assert manifest('version-name') == '0.5.2'
 assert manifest('debuggable') == 'false'
 permissions = set(manifest('permissions').splitlines())
 assert permissions == {'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.MANAGE_EXTERNAL_STORAGE',

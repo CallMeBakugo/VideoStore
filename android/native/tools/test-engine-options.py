@@ -26,7 +26,13 @@ with tempfile.TemporaryDirectory() as directory:
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}/fixture.wav'
-    args=[sys.executable,str(bundle),url,'--no-playlist','--restrict-filenames','--no-mtime','--continue','--newline','--no-colors','--no-quiet','--progress','--no-simulate','--print','after_move:VSFILE|%(filepath)s','--progress-template','download:VS|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s','-f','ba/b','-o',str(root/'media.%(ext)s'),'-x','--audio-format','mp3']
+    batch = root / 'input.txt'
+    def command(url):
+        batch.write_text(url + '\n')
+        return [sys.executable, str(bundle), '--batch-file', str(batch), '--plugin-dirs',
+                str(Path(__file__).resolve().parents[3] / 'plugins'), '--use-postprocessor',
+                'VideoStorePrivateArgs', '--downloader', 'native']
+    args=[*command(url),'--no-playlist','--restrict-filenames','--no-mtime','--continue','--newline','--no-colors','--no-quiet','--progress','--no-simulate','--print','after_move:VSFILE|%(filepath)s','--progress-template','download:VS|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s','-f','ba/b','-o',str(root/'media.%(ext)s'),'-x','--audio-format','mp3']
     result=subprocess.run(args,capture_output=True,text=True,timeout=60)
     assert result.returncode==0, result.stderr
     assert any(line.startswith('VS|') for line in result.stdout.splitlines()), result.stdout
@@ -35,18 +41,18 @@ with tempfile.TemporaryDirectory() as directory:
     assert Path(path).is_file() and Path(path).suffix=='.mp3'
     import json
     playlist_url=f'http://127.0.0.1:{server.server_port}/playlist.html'
-    listing=subprocess.run([sys.executable,str(bundle),playlist_url,'--yes-playlist','--flat-playlist','--dump-single-json'],capture_output=True,text=True,timeout=60)
+    listing=subprocess.run([*command(playlist_url),'--yes-playlist','--flat-playlist','--dump-single-json'],capture_output=True,text=True,timeout=60)
     assert listing.returncode==0, listing.stderr
     info=json.loads(listing.stdout)
     assert len(info['entries'])==2, info
     for index in (1,2):
-        selected=subprocess.run([sys.executable,str(bundle),playlist_url,'--yes-playlist','--playlist-items',str(index),'--dump-single-json'],capture_output=True,text=True,timeout=60)
+        selected=subprocess.run([*command(playlist_url),'--yes-playlist','--playlist-items',str(index),'--dump-single-json'],capture_output=True,text=True,timeout=60)
         assert selected.returncode==0, selected.stderr
         entry=json.loads(selected.stdout)
         assert len(entry['entries'])==1, entry
         output_dir=root/f'item-{index}'
         output_dir.mkdir()
-        selected_args=[sys.executable,str(bundle),playlist_url,'--yes-playlist','--playlist-items',str(index),'--no-quiet','--no-simulate','--print','after_move:VSFILE|%(filepath)s','-f','ba/b','-o',str(output_dir/'media.%(ext)s')]
+        selected_args=[*command(playlist_url),'--yes-playlist','--playlist-items',str(index),'--no-quiet','--no-simulate','--print','after_move:VSFILE|%(filepath)s','-f','ba/b','-o',str(output_dir/'media.%(ext)s')]
         downloaded=subprocess.run(selected_args,capture_output=True,text=True,timeout=60)
         assert downloaded.returncode==0, downloaded.stderr
         paths=[line.split('|',1)[1] for line in downloaded.stdout.splitlines() if line.startswith('VSFILE|')]

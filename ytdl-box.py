@@ -57,15 +57,16 @@ class GrabWorker(QThread):
     done = Signal(str)
     failed = Signal(str)
 
-    def __init__(self, grabber: Grabber, cmd: list[str]) -> None:
+    def __init__(self, grabber: Grabber, cmd: list[str], url: str) -> None:
         super().__init__()
         self.grabber = grabber
         self.cmd = cmd
+        self.url = url
 
     def run(self) -> None:  # pragma: no cover - thread body
         try:
             final = self.grabber.run(
-                self.cmd,
+                self.cmd, self.url,
                 on_progress=lambda p: self.progress.emit(p),
                 on_file=lambda f: self.file_sig.emit(f),
             )
@@ -142,13 +143,13 @@ class Box(QMainWindow):
             self.status.setText("Paste a link first.")
             return
         try:
-            cmd = self.grabber.build_cmd(url, self.fmt.currentData(), self.outdir.text())
+            cmd = self.grabber.build_cmd(self.fmt.currentData(), self.outdir.text())
         except Exception as exc:  # noqa: BLE001
             self.status.setText(f"Can't start: {exc}")
             return
         self.btn_dl.setEnabled(False)
         self.status.setText("Fetching…")
-        self.worker = GrabWorker(self.grabber, cmd)
+        self.worker = GrabWorker(self.grabber, cmd, url)
         self.worker.progress.connect(self.bar.setValue)
         self.worker.file_sig.connect(lambda f: self.status.setText(f"→ {f}"))
         self.worker.done.connect(self.on_done)

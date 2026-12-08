@@ -7,6 +7,7 @@ the PySide6 desktop app today and an Android (BeeWare/Kivy) shell later.
 import os
 import re
 import subprocess
+from pathlib import Path
 from collections.abc import Callable
 
 FORMATS = {
@@ -55,42 +56,52 @@ class Grabber:
     def default_outdir() -> str:
         return os.path.expanduser("~/Downloads")
 
-    def build_cmd(self, url: str, format_key: str, outdir: str) -> list[str]:
+    def build_cmd(self, format_key: str, outdir: str) -> list[str]:
         fmt = FORMATS.get(format_key)
         if fmt is None:
             raise ValueError(f"unknown format key: {format_key}")
-        url = url.strip()
-        if not url:
-            raise ValueError("empty URL")
         outdir = os.path.expanduser(outdir)
         os.makedirs(outdir, exist_ok=True)
         return [
             self.bin,
+            "--ignore-config",
+            "--plugin-dirs", str(Path(__file__).resolve().parent / "plugins"),
+            "--use-postprocessor", "VideoStorePrivateArgs",
+            "--downloader", "native",
             *fmt["args"],
             "--no-playlist",
             "--no-mtime",
             "--restrict-filenames",
             "--newline",  # progress: one line per update, easy to parse
             "-o", os.path.join(outdir, OUTPUT_TEMPLATE),
-            "--", url,
+            "--batch-file", "-",
         ]
 
     def run(
         self,
         cmd: list[str],
+        url: str,
         on_progress: Callable[[float], None],
         on_file: Callable[[str], None],
     ) -> str:
         """Run the command synchronously; parse progress/dest from stdout."""
+        if not re.fullmatch(r"https?://[^\s\x00-\x1f\x7f]+", url, re.IGNORECASE):
+            raise ValueError("Enter one HTTP or HTTPS link.")
         final_file = ""
         proc = subprocess.Popen(
             cmd,
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
         )
         self.proc = proc
-        assert proc.stdout is not None
+        assert proc.stdin is not None and proc.stdout is not None
+        try:
+            with proc.stdin:
+                proc.stdin.write(url + "\n")
+        except BrokenPipeError:
+            pass
         for line in proc.stdout:
             line = line.strip()
             m = PROGRESS_RE.search(line)

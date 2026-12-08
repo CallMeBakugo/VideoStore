@@ -5,14 +5,15 @@ plugins {
 }
 android {
     namespace = "org.callmebakugo.videostore"
+    sourceSets.getByName("main").assets.srcDir("../../../plugins")
     compileSdk = 34
     buildToolsVersion = "34.0.0"
     defaultConfig {
         applicationId = "org.callmebakugo.videostore"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1050001
-        versionName = "0.5.1"
+        versionCode = 1050002
+        versionName = "0.5.2"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {

@@ -45,6 +45,8 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate(); Jobs.load(this)
+        batchDir.mkdirs()
+        batchDir.listFiles()?.forEach { it.delete() }
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VideoStore:downloads").apply { setReferenceCounted(false) }
         main.post(networkMonitor)
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("downloads", "Downloads", NotificationManager.IMPORTANCE_LOW))
@@ -87,13 +89,29 @@ class DownloadService : Service() {
                     drain()
                 } catch (error: Throwable) {
                     // Initialization failure is visible and halts the queue; never change engines.
-                    Jobs.snapshot().filter { it.status in listOf("Queued", "Waiting for Wi-Fi") }.forEach { j -> Jobs.update(j.id) { it.copy(status = "Failed", message = "The download engine could not start. Retry to initialize it again.", details = error.stackTraceToString()) } }
+                    Jobs.snapshot().filter { it.status in listOf("Queued", "Waiting for Wi-Fi") }.forEach { j -> Jobs.update(j.id) { it.copy(status = "Failed", message = "The download engine could not start. Retry to initialize it again.", details = error.javaClass.simpleName) } }
                     finish()
                 }
             }
         }
         return START_STICKY
     }
+    private val batchDir by lazy { File(cacheDir, "engine-inputs") }
+    private val pluginDir by lazy {
+        val root = File(cacheDir, "engine-plugins")
+        val plugin = "videostore/yt_dlp_plugins/postprocessor/private_args.py"
+        val output = File(root, plugin)
+        check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
+        assets.open(plugin).use { input -> output.outputStream().use { input.copyTo(it) } }
+        root
+    }
+    private fun requestFor(batch: File) = YoutubeDLRequest(emptyList()).apply {
+        addOption("--batch-file", batch.absolutePath)
+        addOption("--plugin-dirs", pluginDir.absolutePath)
+        addOption("--use-postprocessor", "VideoStorePrivateArgs")
+        addOption("--downloader", "native")
+    }
+
     private fun drain() {
         if (destroyed) return
         if (Jobs.snapshot().any { it.pending.isNotEmpty() || it.pendingName.isNotEmpty() }) FilePublisher(this).recover()
@@ -112,24 +130,31 @@ class DownloadService : Service() {
         }
         if (job == null) { finish(); return }
         val directory = File(filesDir, "downloads/${job.id}")
+        var input: File? = null
         try {
+            require(isMediaUrl(job.url) && job.url.none { it.isWhitespace() || it.isISOControl() }) {
+                "Enter one HTTP or HTTPS link."
+            }
+            val batch = File.createTempFile("job-", ".txt", batchDir)
+            input = batch
+            batch.writeText(job.url + "\n")
             check(!cancelled.contains(job.id) && Jobs.snapshot().firstOrNull { it.id == job.id }?.status != "Cancelled") { "Cancelled" }
             keepAwake()
             check(directory.isDirectory || directory.mkdirs())
             if (job.playlist) {
-                expandPlaylist(job)
+                expandPlaylist(job, batch)
                 return
             }
             Jobs.update(job.id) { it.copy(status = "Fetching details", speed = "", eta = "") }
             updateNotification("Fetching details")
-            val metadata = YoutubeDLRequest(job.url)
+            val metadata = requestFor(batch)
             selectSingleItem(metadata, job)
             metadata.addOption("--dump-single-json")
             val extracted = JSONObject(YoutubeDL.execute(metadata, job.id).out)
             val info = extracted.optJSONArray("entries")?.optJSONObject(0) ?: extracted
             Jobs.update(job.id) { it.copy(title = info.optString("title"), thumbnail = info.optString("thumbnail")) }
             check(!cancelled.contains(job.id) && !networkPaused) { "Interrupted" }
-            val request = YoutubeDLRequest(job.url)
+            val request = requestFor(batch)
             selectSingleItem(request, job)
             request.addOption("--restrict-filenames")
             request.addOption("--no-mtime")
@@ -176,8 +201,9 @@ class DownloadService : Service() {
             directory.deleteRecursively()
         } catch (error: Throwable) {
             Jobs.update(job.id) { it.copy(status = when { destroyed -> "Queued"; cancelled.contains(job.id) || Jobs.snapshot().firstOrNull { j -> j.id == job.id }?.status == "Cancelled" -> "Cancelled"; networkPaused -> "Waiting for Wi-Fi"; else -> "Failed" },
-                speed = "", eta = "", message = friendlyError(error.message.orEmpty()), details = error.stackTraceToString()) }
+                speed = "", eta = "", message = friendlyError(error.message.orEmpty()), details = error.javaClass.simpleName) }
         } finally {
+            input?.delete()
             if (cancelled.contains(job.id) || Jobs.snapshot().firstOrNull { it.id == job.id }?.status == "Cancelled") directory.deleteRecursively()
             active = null; cancelled.remove(job.id)
             releaseAwake()
@@ -191,10 +217,10 @@ class DownloadService : Service() {
             request.addOption("--playlist-items", job.playlistIndex)
         } else request.addOption("--no-playlist")
     }
-    private fun expandPlaylist(job: Job) {
+    private fun expandPlaylist(job: Job, batch: File) {
         Jobs.update(job.id) { it.copy(status = "Reading playlist") }
         updateNotification("Reading playlist")
-        val request = YoutubeDLRequest(job.url)
+        val request = requestFor(batch)
         request.addOption("--yes-playlist")
         request.addOption("--flat-playlist")
         request.addOption("--dump-single-json")

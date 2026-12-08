@@ -52,7 +52,7 @@ See the [Android release guide](android/RELEASE.md) for SDK requirements and sig
 
     android/native/tools/build-release.sh
 
-Output: `android/bin/videostore-0.5.1-arm64-v8a-release.apk`.
+Output: `android/bin/videostore-0.5.2-arm64-v8a-release.apk`.
 
 Host checks (set `JAVA_HOME` to JDK 17):
 
