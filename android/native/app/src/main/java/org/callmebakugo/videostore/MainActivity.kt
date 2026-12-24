@@ -123,10 +123,9 @@ class MainActivity : ComponentActivity() {
                                         }, onClick = { format = index; settings.edit().putInt("format", index).apply(); expanded = false }) }
                                     }
                                 }
-                                Text(formatDescriptions[format], style = MaterialTheme.typography.bodySmall)
-                                Row {
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Checkbox(playlist, { playlist = it })
-                                    Text("Download full playlists", modifier = Modifier.padding(top = 12.dp))
+                                    Text("Download full playlists")
                                 }
                                 Button(onClick = {
                                     try {

@@ -1,10 +1,10 @@
 {
-  "apk": "android/bin/videostore-0.5.2-arm64-v8a-release.apk",
-  "sha256": "e0546f6ab496e2df8359b0e0fb6147fc8d891e803c81a14d8a6b758fd07b90de",
-  "bytes": 75293486,
+  "apk": "android/bin/videostore-0.5.3-arm64-v8a-release.apk",
+  "sha256": "4208dd0c8333294abdea469eb93a3d79082fe2dbfb1cdd016f9057b1e164f684",
+  "bytes": 75298130,
   "package": "org.callmebakugo.videostore",
-  "versionCode": 1050002,
-  "versionName": "0.5.2",
+  "versionCode": 1050003,
+  "versionName": "0.5.3",
   "minSdk": 29,
   "targetSdk": 34,
   "debuggable": false,
@@ -16,7 +16,6 @@
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     "android.permission.INTERNET",
-    "android.permission.MANAGE_EXTERNAL_STORAGE",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK"
   ],

@@ -6,10 +6,12 @@ device. Record device model, Android version, APK digest, result and relevant
 `adb logcat` output for each case. Test only media you are allowed to download.
 
 Build `tools/build-release.sh` and run `tools/verify-release.py` from the native
-project. Install `../bin/videostore-0.5.2-arm64-v8a-release.apk` on a spare
-device or fresh test profile. Version 0.5.1 uses a new signing key. Installing
-over an older release requires uninstalling it first, which clears app data.
-For future releases, verify an in-place update over 0.5.1 with `adb install -r`.
+project. Install `../bin/videostore-0.5.3-arm64-v8a-release.apk` on a spare
+device or fresh test profile. For an upgrade test, install over 0.5.2 with
+`adb install -r`. Verify that completed jobs still match duplicates, failed jobs
+can retry, and history makes no artwork requests. Check that only selected
+folders and those needed by saved files or outstanding jobs retain access.
+Versions through 0.5.0 used an older key and require a one-time reinstall.
 
 For 0.5.1, an Android 16 x86_64 emulator running a debug build passed the
 link submission and bulk history checks. Invalid input and a dismissed duplicate

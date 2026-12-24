@@ -27,10 +27,15 @@ The link field clears as soon as a download is queued. Use **Clear history…**
 beside History to remove past entries together. Saved files and active downloads
 are kept, as are entries that still need file recovery.
 
-Paste several links, one per line, to queue them together. Enable **Download full
-playlists** to expand playlist links into individual jobs. The queue downloads
-one item at a time, in submission/playlist order; failed items do not stop later
-items. Playlist expansion and the child jobs are journaled together.
+Paste HTTPS links, one per line, to queue them together. Completed downloads
+and expanded playlists retain a link digest for duplicate checks. Jobs that
+can be retried keep their original links until removed. History uses local
+artwork, and thumbnail links stay in memory during active downloads.
+
+Enable **Download full playlists** to expand playlist links into individual jobs.
+The queue downloads one item at a time in submission or playlist order. A failed
+item leaves later jobs in the queue. Playlist expansion and the child jobs are
+journaled together.
 
 The foreground service keeps working when another app is visible, including
 when the task is swiped away. Active work holds a timed, renewed partial wake
@@ -52,7 +57,7 @@ See the [Android release guide](android/RELEASE.md) for SDK requirements and sig
 
     android/native/tools/build-release.sh
 
-Output: `android/bin/videostore-0.5.2-arm64-v8a-release.apk`.
+Output: `android/bin/videostore-0.5.3-arm64-v8a-release.apk`.
 
 Host checks (set `JAVA_HOME` to JDK 17):
 
@@ -61,7 +66,7 @@ Host checks (set `JAVA_HOME` to JDK 17):
     python android/native/tools/verify-release.py
 
 The engine-options smoke test uses the pinned Python bundle, localhost media,
-and host FFmpeg. It does not establish Android runtime behavior. See
+FFmpeg, and ffprobe. It does not establish Android runtime behavior. See
 [device acceptance](android/native/DEVICE-ACCEPTANCE.md) and the
 [implementation notes](android/native/IMPLEMENTATION.md) for remaining checks.
 The prior Kivy sources remain under `android/app/videostore` as historical code.

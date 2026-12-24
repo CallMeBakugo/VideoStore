@@ -17,7 +17,7 @@ android = native.parent
 sdk = Path(os.environ.get('ANDROID_HOME', Path.home() / '.buildozer/android/platform/android-sdk'))
 analyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
 signer = sdk / 'build-tools/34.0.0/apksigner'
-apk = android / 'bin/videostore-0.5.2-arm64-v8a-release.apk'
+apk = android / 'bin/videostore-0.5.3-arm64-v8a-release.apk'
 # Releases starting with 0.5.1 use this certificate.
 release_certificate = '393df46cdec0cf9ad69373d8c4876c4034aabce5a3b44f8e5785ea370db57e62'
 
@@ -28,8 +28,8 @@ def manifest(field):
     return run(analyzer, 'manifest', field, apk)
 
 assert manifest('application-id') == 'org.callmebakugo.videostore'
-assert manifest('version-code') == '1050002'
-assert manifest('version-name') == '0.5.2'
+assert manifest('version-code') == '1050003'
+assert manifest('version-name') == '0.5.3'
 assert manifest('debuggable') == 'false'
 permissions = set(manifest('permissions').splitlines())
 assert permissions == {'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE',
@@ -49,6 +49,9 @@ pattern = r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)'
 certificate = re.search(pattern, verification).group(1)
 assert certificate == release_certificate, 'Release signer changed'
 with zipfile.ZipFile(apk) as archive:
+    plugin = 'videostore/yt_dlp_plugins/postprocessor/private_args.py'
+    assert archive.read('assets/' + plugin) == (android.parent / 'plugins' / plugin).read_bytes()
+    assert not any(name.endswith('.pyc') for name in archive.namelist()), 'Unexpected host bytecode'
     libs = [name for name in archive.namelist() if name.startswith('lib/')]
     assert {name.split('/')[1] for name in libs} == {'arm64-v8a'}
     assert {'libpython.so', 'libpython.zip.so', 'libffmpeg.so', 'libffmpeg.zip.so', 'libqjs.so'} <= {Path(name).name for name in libs}

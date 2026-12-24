@@ -18,10 +18,18 @@ fun Job.canClearFromHistory() = status !in activeStatuses && pending.isEmpty() &
 fun urlDigest(url: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(url.toByteArray()))
 
+private val exceptionName = Regex("[A-Za-z_][A-Za-z0-9_]{0,127}")
+
+// Applied to old queue rows and new metadata before display, publication, or persistence.
 fun Job.forStorage(): Job {
-    if (!expanded && status != "Complete") return this
-    if (url.isEmpty() && thumbnail.isEmpty()) return this
-    return copy(url = "", thumbnail = "", urlDigest = if (url.isEmpty()) urlDigest else urlDigest(url))
+    val finished = expanded || status == "Complete"
+    return copy(
+        url = if (finished) "" else url,
+        urlDigest = if (finished && url.isNotEmpty()) urlDigest(url) else urlDigest,
+        title = if (title.contains("://")) "" else title,
+        details = if (finished || !exceptionName.matches(details)) "" else details,
+        thumbnail = if (finished || status !in activeStatuses) "" else thumbnail
+    )
 }
 
 object Jobs {
@@ -40,7 +48,7 @@ object Jobs {
                     destination = j.optString("destination"), destinationLabel = j.optString("destinationLabel", DEFAULT_DESTINATION),
                     playlist = j.optBoolean("playlist"), playlistIndex = j.optInt("playlistIndex"), parentId = j.optString("parentId"), expanded = j.optBoolean("expanded"),
                     pendingName = j.optString("pendingName"), pendingComplete = j.optBoolean("pendingComplete"), urlDigest = j.optString("urlDigest"))
-                val stored = job.forStorage()
+                val stored = job.copy(thumbnail = "").forStorage()
                 if (stored != job) migrated = true
                 items.add(stored)
             }
@@ -50,6 +58,8 @@ object Jobs {
             }
         }
         loaded = true
+        // Upgrades may inherit unused grants even if the user never changes folders again.
+        releaseUnusedTrees(context)
     }
     @Synchronized fun snapshot(): List<Job> = items.toList()
     @Synchronized fun addAll(urls: List<String>, format: Int, destination: Destination, playlist: Boolean): List<Job> {
@@ -94,7 +104,7 @@ object Jobs {
     }
     private fun save(jobs: List<Job> = items) {
         val array = JSONArray()
-        jobs.forEach { j -> array.put(JSONObject().put("id", j.id).put("url", j.url).put("urlDigest", j.urlDigest).put("format", j.format).put("status", j.status).put("progress", j.progress).put("uri", j.uri).put("pending", j.pending).put("title", j.title).put("thumbnail", j.thumbnail).put("details", j.details).put("message", j.message)
+        jobs.forEach { j -> array.put(JSONObject().put("id", j.id).put("url", j.url).put("urlDigest", j.urlDigest).put("format", j.format).put("status", j.status).put("progress", j.progress).put("uri", j.uri).put("pending", j.pending).put("title", j.title).put("details", j.details).put("message", j.message)
             .put("destination", j.destination).put("destinationLabel", j.destinationLabel).put("playlist", j.playlist).put("playlistIndex", j.playlistIndex)
             .put("parentId", j.parentId).put("expanded", j.expanded).put("pendingName", j.pendingName).put("pendingComplete", j.pendingComplete)) }
         val stream = file.startWrite()
@@ -103,4 +113,4 @@ object Jobs {
     }
 }
 val formatLabels = listOf("Best video+audio", "Best ≤1080p", "Best ≤720p", "Audio only (mp3)", "Audio only (best)")
-val formatSelectors = listOf("bv*+ba/b", "bv*[height<=1080]+ba/b[height<=1080]/b", "bv*[height<=720]+ba/b[height<=720]/b", "ba/b", "ba/b")
+val formatSelectors = listOf("bv*+ba/b", "bv*[height<=1080]+ba/b[height<=1080]", "bv*[height<=720]+ba/b[height<=720]", "ba/b", "ba/b")

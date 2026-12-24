@@ -35,13 +35,15 @@ fun resetDestination(context: Context, kind: String) = synchronized(Jobs) {
 }
 
 fun retainedTrees(audio: String, video: String, jobs: List<Job>) =
-    jobs.mapTo(mutableSetOf(audio, video)) { it.destination }
+    jobs.filterNot { it.expanded && it.uri.isEmpty() && it.pending.isEmpty() && it.pendingName.isEmpty() }
+        .mapTo(mutableSetOf(audio, video)) { it.destination }
 
 // Call under the queue lock so a new grant cannot be swept before its setting is stored.
 fun releaseUnusedTrees(context: Context) {
     val keep = retainedTrees(destinationFor(context, 4).tree, destinationFor(context, 0).tree, Jobs.snapshot())
     val resolver = context.contentResolver
-    for (grant in resolver.persistedUriPermissions) {
+    val grants = try { resolver.persistedUriPermissions } catch (_: SecurityException) { return }
+    for (grant in grants) {
         if (!DocumentsContract.isTreeUri(grant.uri) || grant.uri.toString() in keep) continue
         var flags = 0
         if (grant.isReadPermission) flags = flags or Intent.FLAG_GRANT_READ_URI_PERMISSION

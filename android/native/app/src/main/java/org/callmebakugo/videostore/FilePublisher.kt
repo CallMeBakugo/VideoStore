@@ -56,7 +56,7 @@ class FilePublisher(private val context: Context) {
                     Jobs.update(job.id) { it.copy(status = recoveredPublicationStatus(it.status, false), pending = "", pendingName = "", pendingComplete = false) }
                 }
             } catch (error: Exception) {
-                Jobs.update(job.id) { it.copy(status = "Failed", message = "Cannot access the selected folder. Restore access to it, then retry.", details = error.stackTraceToString()) }
+                Jobs.update(job.id) { it.copy(status = "Failed", message = "Cannot access the selected folder. Restore access to it, then retry.", details = error.javaClass.simpleName) }
             }
         }
         MediaPublisher(context).recover()
@@ -86,5 +86,5 @@ class FilePublisher(private val context: Context) {
 
 fun deleteSavedFile(context: Context, uri: Uri) {
     if (DocumentsContract.isDocumentUri(context, uri)) check(DocumentsContract.deleteDocument(context.contentResolver, uri)) { "File could not be deleted" }
-    else context.contentResolver.delete(uri, null, null)
+    else check(context.contentResolver.delete(uri, null, null) == 1) { "File could not be deleted" }
 }

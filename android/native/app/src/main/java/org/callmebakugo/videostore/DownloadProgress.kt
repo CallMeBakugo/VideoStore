@@ -26,10 +26,11 @@ fun safeMediaName(title: String, extension: String): String {
 }
 
 val activeStatuses = setOf("Queued", "Reading playlist", "Fetching details", "Downloading", "Converting", "Saving", "Publishing", "Cancelling", "Waiting for Wi-Fi")
-val formatDescriptions = listOf("Highest available quality; may merge audio and video", "Up to 1080p", "Up to 720p", "MP3 — widely compatible", "Best audio — original format, avoids conversion")
+val formatDescriptions = listOf("Highest available quality; may merge audio and video", "Up to 1080p", "Up to 720p", "MP3 — widely compatible", "Best audio — extract the original audio where possible")
 fun friendlyError(details: String): String {
     val text = details.lowercase()
     return when {
+        "requested format is not available" in text -> "This format is unavailable. Try another quality setting."
         "https link" in text -> "Only HTTPS links are supported. Check the link and any playlist entries."
         "permission" in text || "selected folder" in text || "securityexception" in text -> "Cannot write to the selected folder. Check folder access and available storage, then retry."
         "no space" in text -> "Your device is out of storage. Free some space and retry."
@@ -81,7 +82,7 @@ fun sameSubmission(job: Job, url: String, format: Int, destination: String, play
 fun playlistChildren(parent: Job, entries: List<PlaylistEntry>): List<Job> = entries.map { entry ->
     Job(java.util.UUID.randomUUID().toString(), entry.url ?: parent.url, parent.format,
         title = entry.title, destination = parent.destination, destinationLabel = parent.destinationLabel,
-        playlistIndex = if (entry.url == null) entry.index else 0, parentId = parent.id)
+        playlistIndex = if (entry.url == null) entry.index else 0, parentId = parent.id).forStorage()
 }
 fun recoveredPublicationStatus(status: String, published: Boolean): String = when {
     published -> "Complete"

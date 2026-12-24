@@ -166,7 +166,9 @@ class DownloadService : Service() {
             request.addOption("--progress-template", "download:VS|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s")
             request.addOption("-f", formatSelectors[job.format])
             request.addOption("-o", File(directory, "media.%(ext)s").absolutePath)
-            if (job.format == 3) { request.addOption("-x"); request.addOption("--audio-format", "mp3") }
+            // The best-audio selector can fall back to a combined stream.
+            if (job.format >= 3) request.addOption("-x")
+            if (job.format == 3) request.addOption("--audio-format", "mp3")
             check(!cancelled.contains(job.id) && !networkPaused) { "Interrupted" }
             Jobs.update(job.id) { it.copy(status = "Downloading") }
             var lastUpdate = 0L
