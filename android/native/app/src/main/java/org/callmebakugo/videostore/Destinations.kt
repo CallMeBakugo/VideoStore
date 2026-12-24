@@ -35,7 +35,10 @@ fun resetDestination(context: Context, kind: String) = synchronized(Jobs) {
 }
 
 fun retainedTrees(audio: String, video: String, jobs: List<Job>) =
-    jobs.mapTo(mutableSetOf(audio, video)) { it.destination }
+    jobs.mapNotNullTo(mutableSetOf(audio, video)) { job ->
+        // An expanded playlist is a summary. Its children own their own destinations.
+        job.destination.takeUnless { job.expanded && job.uri.isEmpty() && job.canClearFromHistory() }
+    }
 
 // Call under the queue lock so a new grant cannot be swept before its setting is stored.
 fun releaseUnusedTrees(context: Context) {

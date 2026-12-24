@@ -18,10 +18,17 @@ fun Job.canClearFromHistory() = status !in activeStatuses && pending.isEmpty() &
 fun urlDigest(url: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(url.toByteArray()))
 
+private val exceptionName = Regex("[A-Za-z_$][A-Za-z0-9_$]*")
+
 fun Job.forStorage(): Job {
-    if (!expanded && status != "Complete") return this
-    if (url.isEmpty() && thumbnail.isEmpty()) return this
-    return copy(url = "", thumbnail = "", urlDigest = if (url.isEmpty()) urlDigest else urlDigest(url))
+    val finished = expanded || status == "Complete"
+    return copy(
+        url = if (finished) "" else url,
+        urlDigest = if (finished && url.isNotEmpty()) urlDigest(url) else urlDigest,
+        thumbnail = if (!finished && status in activeStatuses) thumbnail else "",
+        // Older recovery failures stored provider messages and stack traces, including document URIs.
+        details = details.takeIf { exceptionName.matches(it) }.orEmpty()
+    )
 }
 
 object Jobs {
@@ -50,6 +57,8 @@ object Jobs {
             }
         }
         loaded = true
+        // Upgrades can inherit grants from folders that are no longer referenced.
+        releaseUnusedTrees(context)
     }
     @Synchronized fun snapshot(): List<Job> = items.toList()
     @Synchronized fun addAll(urls: List<String>, format: Int, destination: Destination, playlist: Boolean): List<Job> {

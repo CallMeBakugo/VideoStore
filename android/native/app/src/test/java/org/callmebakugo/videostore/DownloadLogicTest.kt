@@ -78,7 +78,7 @@ fun main() {
     verify(completed.url.isEmpty() && completed.thumbnail.isEmpty() && completed.uri.isNotEmpty())
     verify(completed.forStorage() == completed && sameSubmission(completed, https, 0, "", false))
     verify(!sameSubmission(completed, https.substringBefore('?'), 0, "", false))
-    val expanded = parent.copy(expanded = true, thumbnail = retry.thumbnail).forStorage()
+    val expanded = parent.copy(expanded = true, status = "Added 2 items to queue", thumbnail = retry.thumbnail).forStorage()
     verify(expanded.url.isEmpty() && expanded.thumbnail.isEmpty())
     verify(sameSubmission(expanded, parent.url, 3, parent.destination, true))
     verify(children[1].forStorage().url == parent.url)
@@ -92,5 +92,22 @@ fun main() {
     verify(audio in retainedTrees("", video, listOf(completed.copy(destination = audio))))
     verify(audio in retainedTrees("", video, children))
     verify(audio !in retainedTrees("", video, emptyList()))
+
+    // Retry needs the source link, never an old signed artwork link or a provider traceback.
+    val trace = SecurityException("Cannot open content://provider/tree/private").stackTraceToString()
+    val failed = recovery.copy(details = trace).forStorage()
+    verify(failed.details.isEmpty() && failed.pendingName == recovery.pendingName)
+    verify(failed.thumbnail.isEmpty() && failed.downloadUrl() == https)
+    verify(retry.copy(status = "Cancelled").forStorage().thumbnail.isEmpty())
+    verify(retry.copy(status = "Downloading").forStorage().activeThumbnail() == retry.thumbnail)
+    verify(retry.copy(details = "SecurityException").forStorage().details == "SecurityException")
+    verify(completed.copy(details = trace).forStorage().details.isEmpty())
+    verify(failed.forStorage() == failed)
+    // A summary cannot be retried and has no file. The child or a setting may still need the grant.
+    verify(audio !in retainedTrees("", video, listOf(expanded)))
+    verify(audio in retainedTrees("", video, children + expanded))
+    verify(audio in retainedTrees(audio, video, listOf(expanded)))
+    verify(audio in retainedTrees("", video, listOf(expanded, recovery)))
+    verify(audio in retainedTrees("", video, listOf(expanded.copy(pendingName = "partial.mp4"))))
     println("Download logic: $checks checks passed")
 }
