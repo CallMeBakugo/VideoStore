@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,7 +37,7 @@ private data class Submission(val urls: List<String>, val format: Int, val desti
 class MainActivity : ComponentActivity() {
     private var shared by mutableStateOf("")
     private var shareRevision by mutableIntStateOf(0)
-    private fun sharedUrls(intent: Intent): String = Regex("https?://[^\\s<>]+").findAll(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()).map { it.value }.distinct().joinToString("\n")
+    private fun sharedUrls(intent: Intent) = sharedUrls(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
     private fun startQueue() = startForegroundService(Intent(this, DownloadService::class.java))
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -146,7 +147,7 @@ class MainActivity : ComponentActivity() {
                                                 folderPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION))
                                             }) { Text("Choose folder") }
                                             if (destination.tree.isNotEmpty()) TextButton(onClick = {
-                                                settings.edit().remove("${kind}Tree").remove("${kind}Name").apply(); folderRevision++
+                                                resetDestination(this@MainActivity, kind); folderRevision++
                                             }) { Text("Use default") }
                                         }
                                     }
@@ -233,13 +234,13 @@ private fun DownloadCard(job: Job, cancel: (() -> Unit)? = null, retry: (() -> U
                          share: (() -> Unit)? = null, remove: (() -> Unit)? = null, delete: (() -> Unit)? = null) {
     var details by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val loadThumbnail = wifiAllowed(context)
-    var thumbnail by remember(job.thumbnail) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(job.thumbnail, loadThumbnail) {
+    val thumbnailUrl = job.activeThumbnail()?.takeIf { wifiAllowed(context) }
+    var thumbnail by remember(thumbnailUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(thumbnailUrl) {
+        if (thumbnailUrl == null) return@LaunchedEffect
         thumbnail = withContext(Dispatchers.IO) {
             try {
-                val url = URL(job.thumbnail)
-                if (!loadThumbnail || url.protocol != "https") null else {
+                URL(thumbnailUrl).let { url ->
                     val connection = url.openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
                     connection.getInputStream().use { input ->
                         val output = java.io.ByteArrayOutputStream()
@@ -263,7 +264,12 @@ private fun DownloadCard(job: Job, cancel: (() -> Unit)? = null, retry: (() -> U
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             thumbnail?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
-            Text(job.title.ifBlank { job.url }, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (job.status !in activeStatuses) {
+                    Image(painterResource(R.drawable.ic_launcher_fg), contentDescription = null, modifier = Modifier.size(40.dp))
+                }
+                Text(job.cardTitle(), style = MaterialTheme.typography.titleMedium)
+            }
             Text(formatLabels[job.format.coerceIn(0, 4)], style = MaterialTheme.typography.bodySmall)
             Text(job.status)
             if (!job.expanded) Text("Save to: ${job.destinationLabel}", style = MaterialTheme.typography.bodySmall)

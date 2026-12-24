@@ -132,12 +132,10 @@ class DownloadService : Service() {
         val directory = File(filesDir, "downloads/${job.id}")
         var input: File? = null
         try {
-            require(isMediaUrl(job.url) && job.url.none { it.isWhitespace() || it.isISOControl() }) {
-                "Enter one HTTP or HTTPS link."
-            }
+            val url = job.downloadUrl()
             val batch = File.createTempFile("job-", ".txt", batchDir)
             input = batch
-            batch.writeText(job.url + "\n")
+            batch.writeText(url + "\n")
             check(!cancelled.contains(job.id) && Jobs.snapshot().firstOrNull { it.id == job.id }?.status != "Cancelled") { "Cancelled" }
             keepAwake()
             check(directory.isDirectory || directory.mkdirs())
@@ -235,11 +233,10 @@ class DownloadService : Service() {
         check(entries.length() > 0) { "The playlist is empty or its items are unavailable" }
         val children = (0 until entries.length()).map { index ->
             val entry = entries.optJSONObject(index)
-            val candidate = if (entry?.optString("_type") in setOf("url", "url_transparent")) {
-                entry?.optString("webpage_url")?.takeIf { it != job.url && isMediaUrl(it) }
-                    ?: entry?.optString("url")?.takeIf(::isMediaUrl)
-            } else null
-            playlistEntry(entry?.optInt("playlist_index", index + 1) ?: (index + 1), candidate, entry?.optString("title").orEmpty())
+            playlistEntry(entry?.optInt("playlist_index", index + 1) ?: (index + 1),
+                entry?.optString("url"), entry?.optString("title").orEmpty(),
+                webpage = entry?.optString("webpage_url")?.takeUnless { it == job.url },
+                direct = entry?.optString("_type") in setOf("url", "url_transparent"))
         }
         Jobs.update(job.id) { it.copy(title = info.optString("title")) }
         Jobs.expand(job.id, children)

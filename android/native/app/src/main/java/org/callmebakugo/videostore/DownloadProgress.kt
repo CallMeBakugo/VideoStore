@@ -30,6 +30,7 @@ val formatDescriptions = listOf("Highest available quality; may merge audio and 
 fun friendlyError(details: String): String {
     val text = details.lowercase()
     return when {
+        "https link" in text -> "Only HTTPS links are supported. Check the link and any playlist entries."
         "permission" in text || "selected folder" in text || "securityexception" in text -> "Cannot write to the selected folder. Check folder access and available storage, then retry."
         "no space" in text -> "Your device is out of storage. Free some space and retry."
         "unsupported url" in text -> "This link is not supported. Check the URL."
@@ -41,21 +42,41 @@ fun friendlyError(details: String): String {
     }
 }
 
+fun sharedUrls(text: String) = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE)
+    .findAll(text).map { it.value }.distinct().joinToString("\n")
+
 /** One URL per whitespace-delimited item; validate the whole batch before queuing any work. */
 fun parseInputUrls(text: String): List<String> {
     val values = text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.distinct()
-    require(values.isNotEmpty()) { "Paste at least one http or https link." }
-    require(values.all(::isMediaUrl)) { "Enter valid http or https links, one per line." }
+    require(values.isNotEmpty()) { "Paste at least one HTTPS link." }
+    require(values.all(::isMediaUrl)) { "Enter valid HTTPS links, one per line." }
     return values
 }
 fun isMediaUrl(value: String): Boolean = try {
     val uri = java.net.URI(value)
-    uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
+    uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+        value.none { it.isWhitespace() || it.isISOControl() }
 } catch (_: Exception) { false }
+fun Job.downloadUrl(): String {
+    require(isMediaUrl(url)) { "Enter one HTTPS link." }
+    return url
+}
+
+fun Job.cardTitle() = title.ifBlank { runCatching { java.net.URI(url).host }.getOrNull() ?: "Untitled" }
+fun Job.activeThumbnail() = thumbnail.takeIf { status in activeStatuses && isMediaUrl(it) }
+
 data class PlaylistEntry(val index: Int, val url: String?, val title: String)
-fun playlistEntry(index: Int, url: String?, title: String) = PlaylistEntry(index.coerceAtLeast(1), url?.takeIf(::isMediaUrl), title.ifBlank { "Playlist item $index" })
+fun playlistEntry(index: Int, url: String?, title: String, webpage: String? = null, direct: Boolean = true): PlaylistEntry {
+    // Never let a rejected HTTP link turn into an engine lookup by playlist index.
+    require(listOfNotNull(webpage, url).none { it.trimStart().startsWith("http:", ignoreCase = true) }) {
+        "Playlist entries must use HTTPS links."
+    }
+    val candidate = if (direct) webpage?.takeIf(::isMediaUrl) ?: url?.takeIf(::isMediaUrl) else null
+    return PlaylistEntry(index.coerceAtLeast(1), candidate, title.ifBlank { "Playlist item $index" })
+}
 fun sameSubmission(job: Job, url: String, format: Int, destination: String, playlist: Boolean) =
-    job.url == url && job.format == format && job.destination == destination && job.playlist == playlist && job.playlistIndex == 0
+    job.format == format && job.destination == destination && job.playlist == playlist && job.playlistIndex == 0 &&
+        (if (job.url.isNotEmpty()) job.url == url else job.urlDigest == urlDigest(url))
 
 fun playlistChildren(parent: Job, entries: List<PlaylistEntry>): List<Job> = entries.map { entry ->
     Job(java.util.UUID.randomUUID().toString(), entry.url ?: parent.url, parent.format,

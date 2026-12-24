@@ -32,7 +32,7 @@ assert manifest('version-code') == '1050002'
 assert manifest('version-name') == '0.5.2'
 assert manifest('debuggable') == 'false'
 permissions = set(manifest('permissions').splitlines())
-assert permissions == {'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.MANAGE_EXTERNAL_STORAGE',
+assert permissions == {'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE',
                        'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC'}, permissions
 xml = ET.fromstring(manifest('print'))
 a = '{http://schemas.android.com/apk/res/android}'
