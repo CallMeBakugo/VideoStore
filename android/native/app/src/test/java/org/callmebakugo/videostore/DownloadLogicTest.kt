@@ -51,5 +51,46 @@ fun main() {
     verify(recoveredPublicationStatus("Failed", false) == "Failed")
     verify(recoveredPublicationStatus("Failed", true) == "Complete")
     verify("Reading playlist" in activeStatuses)
+    val http = "http://example.com/file?token=sample"
+    val https = "https://user:pass@example.com/file?token=sample#part"
+    verify(runCatching { parseInputUrls("$https $http") }.isFailure)
+    verify(runCatching { parseInputUrls(sharedUrls("Shared: $https HTTP://example.com")) }.isFailure)
+    verify(parseInputUrls(sharedUrls("Shared: $https")) == listOf(https))
+    verify(runCatching { playlistEntry(2, http, "") }.isFailure)
+    verify(runCatching { playlistEntry(2, "opaque-id", "", webpage = " HTTP://example.com", direct = false) }.isFailure)
+    verify(runCatching { playlistEntry(2, http, "", webpage = https) }.isFailure)
+    verify(playlistEntry(2, "opaque-id", "", webpage = https).url == https)
+    val retry = Job("retry", https, 0, status = "Failed", thumbnail = "https://example.com/art")
+    verify(runCatching { retry.copy(url = http, status = "Queued").downloadUrl() }.isFailure)
+    verify(retry.forStorage().downloadUrl() == https)
+    verify(retry.copy(status = "Cancelled").forStorage().url == https)
+    verify(retry.cardTitle() == "example.com")
+    verify(retry.copy(url = "bad link").cardTitle() == "Untitled")
+    verify(retry.copy(title = "My title").cardTitle() == "My title")
+
+    // Rebind history cards repeatedly with networking allowed, including old rows with artwork URLs.
+    val history = listOf("Failed", "Complete", "Cancelled", "Added 2 items to queue").map { retry.copy(status = it) }
+    var requests = 0
+    repeat(3) { history.forEach { it.activeThumbnail()?.let { requests++ } } }
+    verify(requests == 0)
+    verify(retry.copy(status = "Downloading").activeThumbnail() == retry.thumbnail)
+    val completed = retry.copy(status = "Complete", uri = "content://provider/item").forStorage()
+    verify(completed.url.isEmpty() && completed.thumbnail.isEmpty() && completed.uri.isNotEmpty())
+    verify(completed.forStorage() == completed && sameSubmission(completed, https, 0, "", false))
+    verify(!sameSubmission(completed, https.substringBefore('?'), 0, "", false))
+    val expanded = parent.copy(expanded = true, thumbnail = retry.thumbnail).forStorage()
+    verify(expanded.url.isEmpty() && expanded.thumbnail.isEmpty())
+    verify(sameSubmission(expanded, parent.url, 3, parent.destination, true))
+    verify(children[1].forStorage().url == parent.url)
+
+    val audio = parent.destination
+    val video = "content://provider/tree/video"
+    val recovery = retry.copy(destination = audio, pendingName = "partial.mp4")
+    verify(retainedTrees(audio, video, emptyList()) == setOf(audio, video))
+    verify(audio in retainedTrees("", audio, emptyList()))
+    verify(audio in retainedTrees("", video, listOf(recovery)))
+    verify(audio in retainedTrees("", video, listOf(completed.copy(destination = audio))))
+    verify(audio in retainedTrees("", video, children))
+    verify(audio !in retainedTrees("", video, emptyList()))
     println("Download logic: $checks checks passed")
 }
