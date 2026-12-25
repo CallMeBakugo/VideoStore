@@ -12,8 +12,8 @@ android {
         applicationId = "org.callmebakugo.videostore"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1050003
-        versionName = "0.5.3"
+        versionCode = 1050004
+        versionName = "0.6.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {

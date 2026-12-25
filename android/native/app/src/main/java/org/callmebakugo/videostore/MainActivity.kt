@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,7 +47,8 @@ class MainActivity : ComponentActivity() {
         shared = sharedUrls(intent)
         val settings = getSharedPreferences("settings", MODE_PRIVATE)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            var theme by remember { mutableStateOf(AppTheme.fromKey(settings.getString("theme", null))) }
+            MaterialTheme(colorScheme = theme.colors) {
                 var url by rememberSaveable { mutableStateOf(shared) }
                 LaunchedEffect(shareRevision) { if (shareRevision > 0 && shared.isNotEmpty()) url = shared }
                 var format by rememberSaveable { mutableIntStateOf(settings.getInt("format", 4).coerceIn(0, 4)) }
@@ -109,7 +112,13 @@ class MainActivity : ComponentActivity() {
                     LazyColumn(Modifier.safeDrawingPadding().fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         item(key = "controls") {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("VideoStore", style = MaterialTheme.typography.headlineLarge)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("VideoStore", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                                    ThemeMenu(theme) { choice ->
+                                        theme = choice
+                                        settings.edit().putString("theme", choice.key).apply()
+                                    }
+                                }
                                 OutlinedTextField(url, { url = it }, label = { Text("Links — one per line") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5,
                                     trailingIcon = { TextButton(onClick = {
                                         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -226,6 +235,27 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); shared = sharedUrls(intent); shareRevision++ }
+}
+
+@Composable
+private fun ThemeMenu(current: AppTheme, onSelect: (AppTheme) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) { Text("Theme") }
+        DropdownMenu(expanded, { expanded = false }) {
+            AppTheme.entries.forEach { choice ->
+                DropdownMenuItem(
+                    modifier = Modifier.semantics { selected = choice == current },
+                    text = { Text(choice.label) },
+                    leadingIcon = { RadioButton(selected = choice == current, onClick = null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(choice)
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
